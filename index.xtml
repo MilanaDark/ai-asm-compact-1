@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASM Music AI - Testing Mode (Unlimited)</title>
+    <style>
+        /* --- 1. CORE VARIABLES (ASM PALETTE) --- */
+        :root {
+            --bg-dark: #0B1015;        /* Deepest Dark Slate */
+            --bg-panel: #151F2B;       /* Panel Background */
+            --accent-orange: #FF6B00;  /* Action / Primary */
+            --accent-green: #00E676;   /* Success / AI */
+            --text-main: #FFFFFF;
+            --text-muted: #8F9BA8;
+            --glow-orange: 0 0 20px rgba(255, 107, 0, 0.4);
+            --glow-green: 0 0 25px rgba(0, 230, 118, 0.5);
+            --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+            --font-mono: 'Courier New', monospace;
+        }
+
+        /* --- 2. BASE STYLES & LAYOUT --- */
+        body {
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at 50% -20%, #1f2e3d 0%, var(--bg-dark) 60%);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Background Decor */
+        .bg-grid {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        header {
+            display: flex;
+            justify-content: flex-start; 
+            align-items: center;
+            padding: 20px 40px;
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #fff, var(--text-muted));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* --- 3. THE MAGIC PANEL --- */
+        .studio-panel {
+            width: 600px;
+            background: rgba(21, 31, 43, 0.7);
+            backdrop-filter: blur(15px);
+            border-radius: 16px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            transition: all 0.5s ease;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* Dynamic Border State */
+        .studio-panel::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 18px;
+            padding: 2px;
+            background: linear-gradient(45deg, var(--accent-orange), transparent, var(--accent-orange));
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            opacity: 0.6;
+            transition: opacity 0.3s ease;
+        }
+        
+        .studio-panel.success-mode::before {
+            background: linear-gradient(45deg, var(--accent-green), transparent, var(--accent-green));
+            opacity: 1;
+            box-shadow: var(--glow-green);
+        }
+
+        /* --- 4. INPUT AREA --- */
+        .input-group {
+            margin-bottom: 15px;
+        }
+        
+        .enhance-textarea {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            font-size: 16px;
+            resize: none;
+            outline: none;
+            height: 100px;
+            font-family: var(--font-main);
+            transition: border-color 0.3s, box-shadow 0.3s;
+            box-sizing: border-box;
+        }
+
+        .enhance-textarea:focus {
+            border-color: var(--accent-orange);
+            box-shadow: var(--glow-orange);
+        }
+
+        /* --- 5. CONTROLS & BUTTONS --- */
+        .controls {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        .btn-generate {
+            background: var(--accent-orange);
+            color: #fff;
+            border: none;
+            padding: 12px 32px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            box-shadow: var(--glow-orange);
+        }
+
+        .btn-generate:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.2);
+        }
+        
+        .btn-generate:disabled {
+            background: #333;
+            cursor: not-allowed;
+            box-shadow: none;
+            color: #888;
+        }
+
+        /* --- 6. CONSOLE & LOADER --- */
+        .console-container {
+            margin-top: 20px;
+            background: #000;
+            border-radius: 8px;
+            padding: 15px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--accent-green);
+            display: none;
+            border: 1px solid rgba(0, 230, 118, 0.2);
+        }
+
+        .console-line {
+            margin-bottom: 4px;
+            opacity: 0;
+            animation: fadeIn 0.3s forwards;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--accent-green);
+            box-shadow: 0 0 10px var(--accent-green);
+            transition: width 0.2s linear;
+        }
+
+        /* --- 7. PLAYER (Result) --- */
+        .player-container {
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: none;
+            animation: slideUp 0.5s ease;
+        }
+
+        .waveform-mock {
+            height: 40px;
+            width: 100%;
+            background-image: linear-gradient(90deg, var(--accent-green) 50%, rgba(0, 230, 118, 0.3) 50%);
+            background-size: 100% 100%;
+            clip-path: polygon(0% 50%, 5% 40%, 10% 60%, 15% 30%, 20% 70%, 25% 45%, 30% 55%, 35% 40%, 40% 60%, 45% 45%, 50% 55%, 55% 40%, 60% 60%, 65% 40%, 70% 50%, 75% 35%, 80% 65%, 85% 50%, 90% 40%, 95% 60%, 100% 50%);
+            margin-bottom: 15px;
+            filter: drop-shadow(0 0 5px var(--accent-green));
+            opacity: 0.8;
+        }
+
+        .btn-play {
+            width: 100%;
+            background: transparent;
+            border: 1px solid var(--accent-green);
+            color: var(--accent-green);
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .btn-play:hover {
+            background: rgba(0, 230, 118, 0.1);
+            box-shadow: var(--glow-green);
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes fadeIn { to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    </style>
+</head>
+<body>
+
+    <div class="bg-grid"></div>
+
+    <header>
+        <div class="logo">ASM MUSIC AI (TEST MODE)</div>
+    </header>
+
+    <main>
+        <div class="studio-panel" id="main-panel">
+            
+            <div class="input-group">
+                <textarea 
+                    id="prompt-input" 
+                    class="enhance-textarea" 
+                    placeholder=""></textarea>
+            </div>
+
+            <div class="controls">
+                <button id="generate-btn" class="btn-generate" onclick="startGeneration()">
+                    <span>GENERATE</span>
+                </button>
+            </div>
+
+            <div id="console-wrap" class="console-container">
+                <div id="console-logs"></div>
+                <div class="progress-bar-container">
+                    <div id="progress-fill" class="progress-bar"></div>
+                </div>
+            </div>
+
+            <div id="player-wrap" class="player-container">
+                <p style="color: var(--accent-green);">✅ Генерація Успішна! Версія 1.0</p>
+                <div class="waveform-mock"></div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn-play">▶ PLAY RESULT</button>
+                    <button class="btn-play" style="width: auto;">⬇</button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // --- 1. CONFIG & STATE ---
+        const placeholders = [
+            "Зробити трек більш епічним і додати глибокий бас...",
+            "Перетворити на lo-fi chillout з легким ревербом...",
+            "Очистити вокал і збільшити гучність...",
+            "Додати агресивний кіберпанк-біт..."
+        ];
+
+        // --- 2. UI ELEMENTS ---
+        const inputField = document.getElementById('prompt-input');
+        const btn = document.getElementById('generate-btn');
+        const panel = document.getElementById('main-panel');
+        const consoleWrap = document.getElementById('console-wrap');
+        const playerWrap = document.getElementById('player-wrap');
+        const logs = document.getElementById('console-logs');
+        const progress = document.getElementById('progress-fill');
+
+        // --- 3. DYNAMIC DISPLAY LOGIC (Спрощено для безліміту) ---
+        function updateUIState() {
+            // Кнопка завжди активна
+            btn.disabled = false;
+            btn.innerHTML = 'GENERATE';
+            inputField.disabled = false;
+        }
+        
+        // --- 4. MAGIC TYPING EFFECT ---
+        let placeholderIndex = 0;
+        let charIndex = 0;
+        let isDeleting = false;
+        let typeSpeed = 100;
+
+        function typeWriter() {
+            // Запобігаємо ефекту друку, якщо поле активне або містить текст
+            if (document.activeElement === inputField && inputField.value.length > 0) return;
+
+            const currentText = placeholders[placeholderIndex];
+            
+            if (isDeleting) {
+                inputField.placeholder = currentText.substring(0, charIndex - 1);
+                charIndex--;
+                typeSpeed = 50;
+            } else {
+                inputField.placeholder = currentText.substring(0, charIndex + 1);
+                charIndex++;
+                typeSpeed = 100;
+            }
+
+            if (!isDeleting && charIndex === currentText.length) {
+                isDeleting = true;
+                typeSpeed = 2000; // Пауза в кінці фрази
+            } else if (isDeleting && charIndex === 0) {
+                isDeleting = false;
+                placeholderIndex = (placeholderIndex + 1) % placeholders.length;
+                typeSpeed = 500; // Пауза перед початком нової фрази
+            }
+
+            setTimeout(typeWriter, typeSpeed);
+        }
+
+        // --- 5. GENERATION LOGIC ---
+        function startGeneration() {
+            // 5.1. Скидання попереднього стану
+            playerWrap.style.display = 'none';
+            panel.classList.remove('success-mode');
+            logs.innerHTML = '';
+            progress.style.width = '0%';
+            
+            // 5.2. Блокування інтерфейсу та показ консолі
+            btn.disabled = true;
+            btn.innerHTML = 'АНАЛІЗУЄМО...';
+            inputField.disabled = true;
+            consoleWrap.style.display = 'block';
+
+            // 5.3. Кроки симуляції (затримки для імітації роботи ШІ)
+            const steps = [
+                { msg: "> 🟢 Analyzing User Intent...", time: 500 },
+                { msg: "> 🟡 Applying ASM Neural Filter v2.1...", time: 1500 },
+                { msg: "> 🟠 Enhancing Dynamics and Mastering...", time: 2500 },
+                { msg: "> ⚙️ Finalizing Render and Output...", time: 3500 },
+                { msg: "> ✅ SUCCESS. RENDER COMPLETE.", time: 4200 }
+            ];
+
+            steps.forEach((step, index) => {
+                setTimeout(() => {
+                    // Додаємо новий рядок логу
+                    const div = document.createElement('div');
+                    div.className = 'console-line';
+                    div.innerText = step.msg;
+                    logs.appendChild(div);
+                    logs.scrollTop = logs.scrollHeight; // Прокручуємо вниз
+
+                    // Оновлюємо прогрес-бар
+                    let percent = ((index + 1) / steps.length) * 100;
+                    progress.style.width = percent + '%';
+
+                }, step.time);
+            });
+
+            // 5.4. Завершення симуляції та показ результату
+            setTimeout(() => {
+                consoleWrap.style.display = 'none';
+                
+                // Показуємо результат (плеєр)
+                playerWrap.style.display = 'block';
+                panel.classList.add('success-mode'); // Панель стає зеленою
+                
+                // Скидаємо стан кнопки
+                updateUIState();
+
+            }, 4500);
+        }
+
+        // --- 6. INITIALIZATION ---
+        window.onload = () => {
+            updateUIState();
+            typeWriter();
+        };
+    </script>
+</body>
+</html>
